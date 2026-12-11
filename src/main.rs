@@ -1,7 +1,12 @@
-use axum::{Router, extract::{Path, Query}, routing::{get, post}, http::StatusCode, Json};
+use axum::{
+    Json, Router,
+    extract::{Path, Query},
+    http::StatusCode,
+    routing::{get, post},
+};
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use tokio::net::TcpListener;
-use serde::{ Serialize, Deserialize};
 
 #[derive(Serialize, Clone, Debug)]
 struct Task {
@@ -19,12 +24,42 @@ struct CreateTask {
 
 fn seed_tasks() -> Vec<Task> {
     vec![
-        Task {id:1, title:"title1".to_string(), description:"description1".to_string(), done:false},
-        Task {id:2, title:"title2".to_string(), description:"description2".to_string(), done:false},
-        Task {id:3, title:"title3".to_string(), description:"description3".to_string(), done:false},
-        Task {id:4, title:"title4".to_string(), description:"description4".to_string(), done:false},
-        Task {id:5, title:"title5".to_string(), description:"description5".to_string(), done:false},
-        Task {id:6, title:"title6".to_string(), description:"description6".to_string(), done:false},
+        Task {
+            id: 1,
+            title: "title1".to_string(),
+            description: "description1".to_string(),
+            done: false,
+        },
+        Task {
+            id: 2,
+            title: "title2".to_string(),
+            description: "description2".to_string(),
+            done: false,
+        },
+        Task {
+            id: 3,
+            title: "title3".to_string(),
+            description: "description3".to_string(),
+            done: false,
+        },
+        Task {
+            id: 4,
+            title: "title4".to_string(),
+            description: "description4".to_string(),
+            done: false,
+        },
+        Task {
+            id: 5,
+            title: "title5".to_string(),
+            description: "description5".to_string(),
+            done: false,
+        },
+        Task {
+            id: 6,
+            title: "title6".to_string(),
+            description: "description6".to_string(),
+            done: false,
+        },
     ]
 }
 
@@ -53,19 +88,31 @@ async fn health() -> &'static str {
 }
 
 async fn list_tasks(Query(params): Query<HashMap<String, String>>) -> Json<Vec<Task>> {
-    let filter: String = params.get("done").map_or("everything".to_string(), |v| format!("done={}", v));
+    let filter: String = params
+        .get("done")
+        .map_or("everything".to_string(), |v| format!("done={}", v));
     println!("{}", filter);
     Json(seed_tasks())
-
 }
 
-async fn create_task() -> &'static str {
-    "{\"status\": \"push some payload to create task\"}"
+async fn create_task(Json(payload): Json<CreateTask>) -> (StatusCode, Json<Task>) {
+    let mut tasks = seed_tasks();
+    let next_id = tasks.len() as u32 + 1;
+    let task = Task {
+        id: next_id,
+        title: payload.title,
+        description: payload.description,
+        done: false,
+    };
+    tasks.push(task.clone());
+    (StatusCode::CREATED, Json(task))
 }
 
-async fn get_task_by_id(Path(id): Path<u32>) -> (StatusCode, String) {
-    (
-        StatusCode::from_u16(200).unwrap(),
-        format!("Fetch details of id, {}!", id),
-    )
+async fn get_task_by_id(Path(id): Path<u32>) -> Result<Json<Task>, StatusCode> {
+    let tasks: Vec<Task> = seed_tasks();
+    tasks
+        .into_iter()
+        .find(|task| task.id == id)
+        .map(Json)
+        .ok_or(StatusCode::NOT_FOUND)
 }
